@@ -1,5 +1,7 @@
 # OVO-SIM: Thermodynamic Egg Baking & Coagulation Simulator
 
+![OVO-SIM Dashboard Mockup](ovo_sim_dashboard.jpg)
+
 OVO-SIM is a high-fidelity interactive physical simulator that models heat transfer and protein coagulation (denaturation) inside a poultry egg. It solves the underlying heat equations in real-time, allowing users to apply custom ambient temperature profiles, timings, and medium convective rates (such as oven baking, steam, boiling, or sous-vide water baths) to analyze cooking results.
 
 ## Features
