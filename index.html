@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OVO-SIM | Thermodynamic Egg Baking Simulator</title>
+    <meta name="description" content="An interactive thermodynamic simulator modeling heat transfer and protein coagulation in eggs under varying ambient temperatures, profiles, and baking curves.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="styles.css?v=2">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <svg class="logo-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 2C7.5 2 4 7.5 4 13C4 17.5 7.5 21 12 21C16.5 21 20 17.5 20 13C20 7.5 16.5 2 12 2Z" stroke="url(#logo-grad)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M12 17C14.2091 17 16 15.2091 16 13C16 10.7909 14.2091 9 12 9C9.79086 9 8 10.7909 8 13C8 15.2091 9.79086 17 12 17Z" fill="url(#yolk-grad)"/>
+                    <defs>
+                        <linearGradient id="logo-grad" x1="4" y1="2" x2="20" y2="21" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#ff7b00"/>
+                            <stop offset="1" stop-color="#ffae00"/>
+                        </linearGradient>
+                        <linearGradient id="yolk-grad" x1="8" y1="9" x2="16" y2="17" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#ffae00"/>
+                            <stop offset="1" stop-color="#ff5e00"/>
+                        </linearGradient>
+                    </defs>
+                </svg>
+                <div class="title-meta">
+                    <h1>OVO-SIM</h1>
+                    <p class="tagline">Thermodynamic Egg Baking & Coagulation Simulator</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <div class="sim-speed-control">
+                    <label for="speed-select">Simulation Speed</label>
+                    <select id="speed-select" class="styled-select">
+                        <option value="1">1x (Real-time)</option>
+                        <option value="5">5x Speed</option>
+                        <option value="20" selected>20x Speed</option>
+                        <option value="60">60x Speed</option>
+                        <option value="120">120x Speed</option>
+                    </select>
+                </div>
+                <div class="main-buttons">
+                    <button id="btn-play" class="btn btn-primary">
+                        <span class="icon">▶</span> Play
+                    </button>
+                    <button id="btn-pause" class="btn btn-secondary" disabled>
+                        <span class="icon">❚❚</span> Pause
+                    </button>
+                    <button id="btn-reset" class="btn btn-danger">
+                        <span class="icon">⟲</span> Reset
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Workspace Grid -->
+        <main class="app-layout">
+            <!-- Left Column: Controls and Configuration -->
+            <section class="panel control-panel">
+                <div class="panel-header">
+                    <h2><span class="step-num">1</span> Baking Environment</h2>
+                </div>
+                <div class="panel-body">
+                    <!-- Presets Selector -->
+                    <div class="form-group">
+                        <label for="preset-select">Select Cooking Preset</label>
+                        <select id="preset-select" class="styled-select">
+                            <option value="hard-boiled">Hard-Boiled Egg (Boiling Water 100°C)</option>
+                            <option value="soft-boiled" selected>Soft-Boiled Egg (Boiling Water 100°C)</option>
+                            <option value="sous-vide">Sous-Vide Egg (Water Bath 63.5°C)</option>
+                            <option value="oven-baking">Standard Oven Bake (Dry Heat 180°C)</option>
+                            <option value="thermal-shock">Thermal Shock (Ramped 20°C → 200°C → 50°C)</option>
+                            <option value="passive-cooling">Passive Hot Water Cup (Cooling Bath)</option>
+                            <option value="custom">Custom Ambient Temperature Profile</option>
+                        </select>
+                        <span class="help-text">Presets set the ambient temperature profile, initial egg temperature, and medium convection rate.</span>
+                    </div>
+
+                    <!-- Simulation Duration -->
+                    <div class="form-group">
+                        <label for="input-total-time">Simulation Duration</label>
+                        <select id="input-total-time" class="styled-select">
+                            <option value="5">5 Minutes</option>
+                            <option value="10">10 Minutes</option>
+                            <option value="15" selected>15 Minutes</option>
+                            <option value="20">20 Minutes</option>
+                            <option value="30">30 Minutes</option>
+                            <option value="45">45 Minutes</option>
+                            <option value="60">60 Minutes</option>
+                        </select>
+                    </div>
+
+                    <!-- Passive Cooling Configuration (hidden by default) -->
+                    <div id="passive-cooling-config" style="display: none; border-top: 1px dashed var(--border-color); padding-top: 12px; margin-top: 5px; flex-direction: column; gap: 10px;">
+                        <div class="adv-section-title" style="color: var(--accent-yellow); margin-bottom: 2px;">Passive Water Bath Configuration</div>
+                        <div class="grid-2-col">
+                            <div class="form-group">
+                                <label for="input-water-vol">Water Volume (ml)</label>
+                                <input type="number" id="input-water-vol" min="50" max="2000" step="50" value="250" class="styled-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="input-water-temp">Start Water Temp (°C)</label>
+                                <input type="number" id="input-water-temp" min="40" max="100" step="1" value="100" class="styled-input">
+                            </div>
+                        </div>
+                        <div class="grid-2-col">
+                            <div class="form-group">
+                                <label for="input-room-temp">Room Temp (°C)</label>
+                                <input type="number" id="input-room-temp" min="10" max="40" step="1" value="20" class="styled-input">
+                            </div>
+                            <div class="form-group">
+                                <label for="select-insulation">Vessel Insulation</label>
+                                <select id="select-insulation" class="styled-select">
+                                    <option value="1.5">Standard Glass (Cooling: Fast)</option>
+                                    <option value="1.0">Ceramic Mug (Cooling: Medium)</option>
+                                    <option value="0.1">Insulated Thermos (Cooling: Very Slow)</option>
+                                    <option value="0.0">Perfect Thermos (No Loss)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Carry-over Cooking Option -->
+                    <div class="form-group" id="carryover-toggle-group" style="border-top: 1px dashed var(--border-color); padding-top: 12px; margin-top: 10px;">
+                        <label class="flex-between" style="cursor: pointer; user-select: none;">
+                            <span style="font-weight: 600; color: var(--accent-yellow);">Enable Carry-Over Rest Phase</span>
+                            <input type="checkbox" id="check-carryover" style="accent-color: var(--accent-orange); cursor: pointer; width: 18px; height: 18px;">
+                        </label>
+                        <span class="help-text">Simulates removing the egg from steam/heat after a set time and letting it sit to cook internally.</span>
+                    </div>
+
+                    <!-- Carry-over Settings (hidden by default) -->
+                    <div id="carryover-config" style="display: none; flex-direction: column; gap: 10px; margin-top: 5px;">
+                        <div class="form-group">
+                            <label for="input-heat-time">Active Heat Time (min)</label>
+                            <input type="number" id="input-heat-time" min="0.5" max="30" step="0.1" value="3.3" class="styled-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="select-rest-medium">Resting Medium</label>
+                            <select id="select-rest-medium" class="styled-select">
+                                <option value="15_20">Room Air (20°C, Slow Cool)</option>
+                                <option value="2_20">Wrapped in Towel (20°C, Very Slow Cool)</option>
+                                <option value="1000_0">Ice Water Bath (0°C, Shock Halt)</option>
+                                <option value="1000_20">Cold Tap Water (20°C, Fast Halt)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Medium Convection -->
+                    <div class="form-group">
+                        <label>Heating Medium Convection Coefficient (h)</label>
+                        <div class="slider-container">
+                            <input type="range" id="input-h" min="5" max="1500" step="5" value="1000">
+                            <span class="slider-value" id="val-h">1000 W/m²·K</span>
+                        </div>
+                        <div class="presets-quick-badge">
+                            <span class="badge" onclick="setConvection(15, 'Air (Oven)')">Air (Oven): ~15</span>
+                            <span class="badge" onclick="setConvection(150, 'Steam')">Steam: ~150</span>
+                            <span class="badge" onclick="setConvection(1000, 'Boiling Water')">Water: ~1000</span>
+                        </div>
+                    </div>
+
+                    <!-- Ambient Temperature Profile Editor -->
+                    <div class="form-group curve-editor-container">
+                        <label class="flex-between">
+                            <span>Ambient Temp Profile (°C over Time)</span>
+                            <span class="text-hint">Drag nodes to adjust. Double-click to add. Click node + Del to remove.</span>
+                        </label>
+                        <div class="canvas-wrapper">
+                            <canvas id="curve-canvas" width="320" height="150"></canvas>
+                        </div>
+                        <div class="curve-stats">
+                            <div>Total Simulation Time: <strong id="val-total-time">15 min</strong></div>
+                            <div>Max Temp: <strong id="val-max-temp">100°C</strong></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel-header" style="margin-top: 15px;">
+                    <h2><span class="step-num">2</span> Egg Physical Properties</h2>
+                </div>
+                <div class="panel-body">
+                    <!-- Egg Size and Initial Temp -->
+                    <div class="grid-2-col">
+                        <div class="form-group">
+                            <label for="input-egg-radius">Egg Radius (cm)</label>
+                            <input type="number" id="input-egg-radius" min="1.0" max="4.0" step="0.1" value="2.0" class="styled-input">
+                        </div>
+                        <div class="form-group">
+                            <label for="input-init-temp">Initial Temp (°C)</label>
+                            <input type="number" id="input-init-temp" min="0" max="40" step="1" value="5" class="styled-input">
+                        </div>
+                    </div>
+
+                    <!-- Detailed properties collapse toggle -->
+                    <details class="advanced-properties">
+                        <summary>Advanced Thermal Material Specs</summary>
+                        <div class="advanced-grid">
+                            <div class="adv-section-title">Yolk Properties (0 to 50% radius)</div>
+                            <div class="grid-3-col">
+                                <div class="form-group adv-field">
+                                    <label>Cond (k)</label>
+                                    <input type="number" id="input-k-yolk" step="0.01" value="0.34">
+                                </div>
+                                <div class="form-group adv-field">
+                                    <label>Cp (J/kg·K)</label>
+                                    <input type="number" id="input-cp-yolk" step="50" value="3400">
+                                </div>
+                                <div class="form-group adv-field">
+                                    <label>Dens (ρ)</label>
+                                    <input type="number" id="input-rho-yolk" step="10" value="1025">
+                                </div>
+                            </div>
+
+                            <div class="adv-section-title">Egg White Properties (50% to 95% radius)</div>
+                            <div class="grid-3-col">
+                                <div class="form-group adv-field">
+                                    <label>Cond (k)</label>
+                                    <input type="number" id="input-k-white" step="0.01" value="0.58">
+                                </div>
+                                <div class="form-group adv-field">
+                                    <label>Cp (J/kg·K)</label>
+                                    <input type="number" id="input-cp-white" step="50" value="3700">
+                                </div>
+                                <div class="form-group adv-field">
+                                    <label>Dens (ρ)</label>
+                                    <input type="number" id="input-rho-white" step="10" value="1030">
+                                </div>
+                            </div>
+
+                            <div class="adv-section-title">Skin/Shell Properties (95% to 100% radius)</div>
+                            <div class="grid-3-col">
+                                <div class="form-group adv-field">
+                                    <label>Cond (k)</label>
+                                    <input type="number" id="input-k-skin" step="0.01" value="1.50">
+                                </div>
+                                <div class="form-group adv-field">
+                                    <label>Cp (J/kg·K)</label>
+                                    <input type="number" id="input-cp-skin" step="50" value="800">
+                                </div>
+                                <div class="form-group adv-field">
+                                    <label>Dens (ρ)</label>
+                                    <input type="number" id="input-rho-skin" step="10" value="2000">
+                                </div>
+                            </div>
+                        </div>
+                    </details>
+                </div>
+            </section>
+
+            <!-- Middle Column: Interactive Visualizations -->
+            <section class="panel visual-panel">
+                <div class="panel-header flex-between">
+                    <h2><span class="step-num">3</span> Simulation & Egg State</h2>
+                    <div class="view-toggle">
+                        <button id="btn-toggle-temp" class="toggle-btn active">Temperature</button>
+                        <button id="btn-toggle-coag" class="toggle-btn">Coagulation</button>
+                    </div>
+                </div>
+                <div class="panel-body egg-display-container">
+                    <div class="simulation-time-display">
+                        <div class="time-readout">Time: <span id="sim-time">00:00.00</span> / <span id="total-sim-time">15:00</span></div>
+                        <div class="ambient-readout">Ambient Temp: <span id="ambient-temp">100.0</span>°C</div>
+                    </div>
+
+                    <!-- Interactive Canvas for Egg Cross-Section -->
+                    <div class="canvas-container">
+                        <canvas id="egg-canvas" width="400" height="400"></canvas>
+                        <!-- Tooltip Overlay -->
+                        <div id="egg-tooltip" class="egg-tooltip hidden">
+                            <div class="tooltip-header">Layer: <span id="tt-layer">-</span></div>
+                            <div class="tooltip-row">Radius: <span id="tt-radius">-</span> cm</div>
+                            <div class="tooltip-row">Temp: <span id="tt-temp">-</span>°C</div>
+                            <div class="tooltip-row">Coagulation: <span id="tt-coag">-</span>%</div>
+                        </div>
+                    </div>
+
+                    <!-- Visual Legend -->
+                    <div class="legend-container" id="legend-temp">
+                        <div class="legend-title">Temperature Gradient (°C)</div>
+                        <div class="legend-bar temp-bar"></div>
+                        <div class="legend-labels">
+                            <span id="leg-temp-min">0°C</span>
+                            <span id="leg-temp-mid">50°C</span>
+                            <span id="leg-temp-max">100°C</span>
+                        </div>
+                    </div>
+                    <div class="legend-container hidden" id="legend-coag">
+                        <div class="legend-title">Coagulation State</div>
+                        <div class="legend-bar coag-bar"></div>
+                        <div class="legend-labels">
+                            <span>Raw (Liquid, 0%)</span>
+                            <span>Soft Set (50%)</span>
+                            <span>Hard Cooked (100%)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Baking Status Summary Card -->
+                <div class="status-summary-card">
+                    <h3>State Assessment</h3>
+                    <div class="status-grid">
+                        <div class="status-item">
+                            <div class="status-label">Egg Yolk (Center)</div>
+                            <div class="status-value" id="status-yolk">Raw (0.0% Cooked)</div>
+                            <div class="status-bar-bg"><div id="bar-yolk" class="status-bar yolk-bar" style="width: 0%"></div></div>
+                        </div>
+                        <div class="status-item">
+                            <div class="status-label">Egg White (Albumen)</div>
+                            <div class="status-value" id="status-white">Raw (0.0% Cooked)</div>
+                            <div class="status-bar-bg"><div id="bar-white" class="status-bar white-bar" style="width: 0%"></div></div>
+                        </div>
+                    </div>
+                    <div class="chef-commentary">
+                        <strong>Simulation Commentary:</strong> <span id="commentary-text">Egg is currently cold and raw. Press Play to start heating.</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Column: Real-time Analytics & Graphs -->
+            <section class="panel chart-panel">
+                <div class="panel-header">
+                    <h2><span class="step-num">4</span> Analytical Real-time Charts</h2>
+                </div>
+                <div class="panel-body charts-inner">
+                    <!-- Chart 1: Temperature History -->
+                    <div class="chart-container">
+                        <h3>Temperature History over Time</h3>
+                        <canvas id="chart-temp-history"></canvas>
+                    </div>
+
+                    <!-- Chart 2: Coagulation History -->
+                    <div class="chart-container">
+                        <h3>Coagulation History over Time</h3>
+                        <canvas id="chart-coag-history"></canvas>
+                    </div>
+
+                    <!-- Chart 3: Spatial Profile -->
+                    <div class="chart-container">
+                        <h3>Spatial Profile (Center to Shell)</h3>
+                        <canvas id="chart-spatial-profile"></canvas>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Technical Explanation and Footer -->
+        <footer class="app-footer">
+            <div class="footer-content">
+                <div class="physics-info">
+                    <h4>How the Physics Model Works</h4>
+                    <p>
+                        This simulation solves the <strong>1D Spherical Heat Conduction Equation</strong> with variable material properties using a conservative 
+                        finite volume method. Heat enters the egg via convective boundary conditions ($k \frac{\partial T}{\partial r} = h(T_{amb} - T_{surf})$) at the outer skin/shell.
+                        Protein denaturation is modeled using <strong>Arrhenius-type kinetics</strong>, integrating the time-temperature exposure history at each node. 
+                        Egg whites denature and coagulate between 60°C and 65°C, while yolks set between 65°C and 70°C.
+                    </p>
+                </div>
+                <div class="credits">
+                    <p>© 2026 OVO-SIM. Designed for professional culinary thermodynamics modeling.</p>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Main Simulator Script -->
+    <script src="simulation.js?v=6"></script>
+</body>
+</html>
