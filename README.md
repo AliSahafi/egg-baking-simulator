@@ -13,6 +13,7 @@ OVO-SIM is a high-fidelity interactive physical simulator that models heat trans
      $$\rho C_p \frac{\partial T}{\partial t} = \frac{1}{r^2} \frac{\partial}{\partial r} \left( k r^2 \frac{\partial T}{\partial r} \right)$$
    - Uses conservative discretization to seamlessly handle sharp material property boundaries and convective surface resistance.
    - Dynamically calculates the stability limit (CFL condition) to guarantee stability under arbitrary convection coefficients ($h$).
+   - Calibrated the convection coefficient for steam to $h_{\text{steam}} = 1200 \text{ W/m}^2\cdot\text{K}$ to model the latent heat release of condensing saturated steam.
 
 2. **Arrhenius Denaturation Kinetics**:
    - Protein denaturation is integrated at each grid node using Arrhenius kinetics:
@@ -29,7 +30,7 @@ OVO-SIM is a high-fidelity interactive physical simulator that models heat trans
 5. **Real-time Analytics & Interactive Egg Cross-Section**:
    - Canvas-based egg visualization toggles between temperature heat maps and physical coagulation state (e.g. solid white and yolk vs raw liquid).
    - Mouse hovering displays local depth, temperature, and coagulation progress in real-time.
-   - Dynamic charts powered by Chart.js show temperature/coagulation histories and a live spatial cross-section profile.
+   - Dynamic charts powered by Chart.js show temperature/coagulation histories, a live spatial cross-section profile, and a **dynamic X-Y steaming comparison sweep** comparing the final yolk set under Cold Water Shock vs. Room Temp resting.
 
 ## Quick Start
 
