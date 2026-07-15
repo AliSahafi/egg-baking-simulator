@@ -8,6 +8,7 @@ OVO-SIM is a high-fidelity interactive physical simulator that models heat trans
 
 1. **Multi-layer Numerical Solver**:
    - Models the egg as three concentric regions: **Yolk** (inner 50% radius), **Albumen/White** (50% to 95% radius), and **Skin/Shell** (95% to 100% radius).
+   - Dynamically calculates the egg's physical radius from a user-specified **Egg Weight (g)** based on the weighted average density of its constituent layers.
    - Solves the 1D Spherical Heat Conduction Equation using the **Finite Volume Method (FVM)**:
      $$\rho C_p \frac{\partial T}{\partial t} = \frac{1}{r^2} \frac{\partial}{\partial r} \left( k r^2 \frac{\partial T}{\partial r} \right)$$
    - Uses conservative discretization to seamlessly handle sharp material property boundaries and convective surface resistance.

@@ -164,7 +164,7 @@
                         </div>
                         <div class="presets-quick-badge">
                             <span class="badge" onclick="setConvection(15, 'Air (Oven)')">Air (Oven): ~15</span>
-                            <span class="badge" onclick="setConvection(150, 'Steam')">Steam: ~150</span>
+                            <span class="badge" onclick="setConvection(1200, 'Steam')">Steam: ~1200</span>
                             <span class="badge" onclick="setConvection(1000, 'Boiling Water')">Water: ~1000</span>
                         </div>
                     </div>
@@ -192,8 +192,8 @@
                     <!-- Egg Size and Initial Temp -->
                     <div class="grid-2-col">
                         <div class="form-group">
-                            <label for="input-egg-radius">Egg Radius (cm)</label>
-                            <input type="number" id="input-egg-radius" min="1.0" max="4.0" step="0.1" value="2.0" class="styled-input">
+                            <label for="input-egg-weight">Egg Weight (g) <span id="lbl-calculated-radius" style="font-size: 0.8em; font-weight: normal; color: #94a3b8; margin-left: 4px;">(Radius: 2.3 cm)</span></label>
+                            <input type="number" id="input-egg-weight" min="30" max="100" step="1" value="60" class="styled-input">
                         </div>
                         <div class="form-group">
                             <label for="input-init-temp">Initial Temp (°C)</label>
@@ -348,6 +348,12 @@
                     <div class="chart-container">
                         <h3>Spatial Profile (Center to Shell)</h3>
                         <canvas id="chart-spatial-profile"></canvas>
+                    </div>
+
+                    <!-- Chart 4: Steaming Comparison (Shock Halt vs Full Rest) -->
+                    <div class="chart-container">
+                        <h3>Yolk Coagulation comparison (Active Steam vs Rest method)</h3>
+                        <canvas id="chart-steaming-comparison"></canvas>
                     </div>
                 </div>
             </section>

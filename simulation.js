@@ -55,6 +55,7 @@ let history = {
 let chartTemp = null;
 let chartCoag = null;
 let chartSpatial = null;
+let chartComparison = null;
 
 // --- Interactive Curve Editor (Ambient Temperature Profile) ---
 const curveCanvas = document.getElementById('curve-canvas');
@@ -278,7 +279,30 @@ function getAmbientTemp(tSec) {
 
 // Read parameters from UI
 function readParameters() {
-    eggRadius = parseFloat(document.getElementById('input-egg-radius').value) / 100; // cm to m
+    const eggWeightG = parseFloat(document.getElementById('input-egg-weight').value);
+    
+    // Calculate dynamic average density based on the current advanced values of yolk, white, and skin
+    const rhoYolk = parseFloat(document.getElementById('input-rho-yolk').value);  // kg/m^3
+    const rhoWhite = parseFloat(document.getElementById('input-rho-white').value); // kg/m^3
+    const rhoSkin = parseFloat(document.getElementById('input-rho-skin').value);   // kg/m^3
+    
+    // Volume fractions:
+    // yolk (0 to 0.50 radius) -> (0.50)^3 = 0.125
+    // white (0.50 to 0.95 radius) -> (0.95)^3 - (0.50)^3 = 0.732375
+    // skin (0.95 to 1.00 radius) -> 1.0 - (0.95)^3 = 0.142625
+    const avgDensityKgM3 = 0.125 * rhoYolk + 0.732375 * rhoWhite + 0.142625 * rhoSkin;
+    const avgDensityGCm3 = avgDensityKgM3 / 1000.0;
+    
+    const volumeCm3 = eggWeightG / avgDensityGCm3;
+    const eggRadiusCm = Math.pow((3.0 * volumeCm3) / (4.0 * Math.PI), 1.0 / 3.0);
+    eggRadius = eggRadiusCm / 100.0; // cm to m
+    
+    // Update the UI label to show the calculated radius
+    const lblCalculatedRadius = document.getElementById('lbl-calculated-radius');
+    if (lblCalculatedRadius) {
+        lblCalculatedRadius.innerText = `(Radius: ${eggRadiusCm.toFixed(2)} cm)`;
+    }
+
     initTemp = parseFloat(document.getElementById('input-init-temp').value);
     
     // Read total simulation duration
@@ -321,6 +345,172 @@ function readParameters() {
     dr = eggRadius / N;
 }
 
+// Sweep calculations for Comparison Chart (Dynamic X-Y chart)
+function calculateSteamingComparisonSweep(eggWeightG) {
+    const N_sweep = 20; // Optimized size for background sweep to ensure sub-millisecond execution
+    const propsSweep = {
+        yolk: { k: parseFloat(document.getElementById('input-k-yolk').value), cp: parseFloat(document.getElementById('input-cp-yolk').value), rho: parseFloat(document.getElementById('input-rho-yolk').value) },
+        white: { k: parseFloat(document.getElementById('input-k-white').value), cp: parseFloat(document.getElementById('input-cp-white').value), rho: parseFloat(document.getElementById('input-rho-white').value) },
+        skin: { k: parseFloat(document.getElementById('input-k-skin').value), cp: parseFloat(document.getElementById('input-cp-skin').value), rho: parseFloat(document.getElementById('input-rho-skin').value) }
+    };
+    
+    // Calculate average density
+    const avgDensity = 0.125 * propsSweep.yolk.rho + 0.732375 * propsSweep.white.rho + 0.142625 * propsSweep.skin.rho;
+    const avgDensityGCm3 = avgDensity / 1000.0;
+    const volumeCm3 = eggWeightG / avgDensityGCm3;
+    const eggRadiusCm = Math.pow((3.0 * volumeCm3) / (4.0 * Math.PI), 1.0 / 3.0);
+    const radius = eggRadiusCm / 100.0; // meters
+    const drSweep = radius / N_sweep;
+    
+    // Build properties arrays
+    const k = new Float64Array(N_sweep + 1);
+    const cp = new Float64Array(N_sweep + 1);
+    const rho = new Float64Array(N_sweep + 1);
+    const isYolk = new Uint8Array(N_sweep + 1);
+    const isWhite = new Uint8Array(N_sweep + 1);
+    
+    for (let i = 0; i <= N_sweep; i++) {
+        const fraction = i / N_sweep;
+        let mat = 'skin';
+        if (fraction <= 0.50) {
+            mat = 'yolk';
+            isYolk[i] = 1;
+        } else if (fraction <= 0.95) {
+            mat = 'white';
+            isWhite[i] = 1;
+        }
+        k[i] = propsSweep[mat].k;
+        cp[i] = propsSweep[mat].cp;
+        rho[i] = propsSweep[mat].rho;
+    }
+    
+    // Precompute harmonic means
+    const k_half = new Float64Array(N_sweep);
+    for (let i = 0; i < N_sweep; i++) {
+        k_half[i] = 2.0 * k[i] * k[i+1] / (k[i] + k[i+1]);
+    }
+    
+    const maxH = 1200.0; // max steam convection
+    
+    // Calculate stable dt
+    let minDt = 0.2;
+    for (let i = 0; i <= N_sweep; i++) {
+        const alpha = k[i] / (rho[i] * cp[i]);
+        const dtCenter = (drSweep * drSweep) / (6 * alpha);
+        if (dtCenter < minDt) minDt = dtCenter;
+    }
+    const alphaSkin = propsSweep.skin.k / (propsSweep.skin.rho * propsSweep.skin.cp);
+    const boundaryDenom = (2 * alphaSkin) / (drSweep * drSweep) + (2 * maxH) / (propsSweep.skin.rho * propsSweep.skin.cp * drSweep);
+    const dtBoundary = 1.0 / boundaryDenom;
+    if (dtBoundary < minDt) minDt = dtBoundary;
+    
+    const dt = minDt * 0.8;
+    const dr2 = drSweep * drSweep;
+    const coeff_center = (6.0 * k_half[0] * dt) / (rho[0] * cp[0] * dr2);
+    
+    const denom = new Float64Array(N_sweep);
+    for (let i = 1; i < N_sweep; i++) {
+        denom[i] = rho[i] * cp[i] * dr2 * (i * i + 1.0 / 12.0);
+    }
+    const denomN = rho[N_sweep] * cp[N_sweep] * dr2 * (N_sweep * N_sweep / 2.0 - N_sweep / 4.0 + 1.0 / 24.0);
+    
+    const r_minus = new Float64Array(N_sweep + 1);
+    const r_plus = new Float64Array(N_sweep + 1);
+    for (let i = 0; i <= N_sweep; i++) {
+        r_minus[i] = i - 0.5;
+        r_plus[i] = i + 0.5;
+    }
+    
+    const initT = parseFloat(document.getElementById('input-init-temp').value);
+    
+    // Helper to run a single simulation
+    function simulateSingle(activeSec, postSec, postH, postTemp) {
+        const T_local = new Float64Array(N_sweep + 1);
+        const theta_local = new Float64Array(N_sweep + 1);
+        for (let i = 0; i <= N_sweep; i++) {
+            T_local[i] = initT;
+        }
+        
+        const totalSec = activeSec + postSec;
+        const steps = Math.ceil(totalSec / dt);
+        
+        let sim_time = 0.0;
+        const next_T = new Float64Array(N_sweep + 1);
+        
+        for (let step = 0; step < steps; step++) {
+            let current_h = 1200.0; // steam convection
+            let current_tamb = 100.0; // steam temp
+            if (sim_time >= activeSec) {
+                current_h = postH;
+                current_tamb = postTemp;
+            }
+            
+            // i = 0
+            next_T[0] = T_local[0] + coeff_center * (T_local[1] - T_local[0]);
+            
+            // i = 1 to N-1
+            for (let i = 1; i < N_sweep; i++) {
+                const Q_plus = k_half[i] * r_plus[i] * r_plus[i] * (T_local[i+1] - T_local[i]);
+                const Q_minus = k_half[i-1] * r_minus[i] * r_minus[i] * (T_local[i-1] - T_local[i]);
+                next_T[i] = T_local[i] + (dt / denom[i]) * (Q_plus + Q_minus);
+            }
+            
+            // i = N
+            const Q_minus_N = k_half[N_sweep-1] * r_minus[N_sweep] * r_minus[N_sweep] * (T_local[N_sweep-1] - T_local[N_sweep]);
+            const Q_conv = current_h * N_sweep * N_sweep * drSweep * (current_tamb - T_local[N_sweep]);
+            next_T[N_sweep] = T_local[N_sweep] + (dt / denomN) * (Q_minus_N + Q_conv);
+            
+            // Copy T
+            for (let i = 0; i <= N_sweep; i++) {
+                T_local[i] = next_T[i];
+            }
+            
+            // Coagulation kinetics
+            for (let i = 0; i <= N_sweep; i++) {
+                if (isYolk[i]) {
+                    const TK = T_local[i] + 273.15;
+                    const rate = 0.01 * Math.exp(45000.0 * (1.0 / 341.15 - 1.0 / TK));
+                    theta_local[i] = Math.min(1.0, theta_local[i] + (1.0 - theta_local[i]) * rate * dt);
+                } else if (isWhite[i]) {
+                    const TK = T_local[i] + 273.15;
+                    const rate = 0.01 * Math.exp(50000.0 * (1.0 / 335.65 - 1.0 / TK));
+                    theta_local[i] = Math.min(1.0, theta_local[i] + (1.0 - theta_local[i]) * rate * dt);
+                }
+            }
+            
+            sim_time += dt;
+        }
+        
+        return theta_local[0] * 100.0;
+    }
+    
+    const activeMins = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+    const dataCold = [];
+    const dataRoom = [];
+    
+    for (const m of activeMins) {
+        const activeSec = m * 60;
+        // Cold water shock: 10 minutes rest at 15°C, h=1000
+        const coagCold = simulateSingle(activeSec, 10 * 60, 1000.0, 15.0);
+        dataCold.push({ x: m, y: coagCold });
+        
+        // Room temperature infinite: 25 minutes rest at 20°C, h=15
+        const coagRoom = simulateSingle(activeSec, 25 * 60, 15.0, 20.0);
+        dataRoom.push({ x: m, y: coagRoom });
+    }
+    
+    return { dataCold, dataRoom };
+}
+
+function updateComparisonChart() {
+    if (!chartComparison) return;
+    const eggWeightG = parseFloat(document.getElementById('input-egg-weight').value);
+    const sweep = calculateSteamingComparisonSweep(eggWeightG);
+    chartComparison.data.datasets[0].data = sweep.dataCold;
+    chartComparison.data.datasets[1].data = sweep.dataRoom;
+    chartComparison.update();
+}
+
 // Reset state
 function resetSimulation() {
     readParameters();
@@ -356,6 +546,9 @@ function resetSimulation() {
         cancelAnimationFrame(animationId);
         animationId = null;
     }
+    
+    // Update comparison chart dynamically
+    updateComparisonChart();
 }
 
 // Get node material category
@@ -919,6 +1112,55 @@ function initCharts() {
             }
         }
     });
+
+    // Chart 4: Steaming Comparison
+    const ctxComp = document.getElementById('chart-steaming-comparison').getContext('2d');
+    chartComparison = new Chart(ctxComp, {
+        type: 'line',
+        data: {
+            datasets: [
+                {
+                    label: 'Steaming + Cold Shock (Ice/Water Halt)',
+                    data: [],
+                    borderColor: '#00d2ff',
+                    borderWidth: 2.5,
+                    fill: false,
+                    pointRadius: 3,
+                    pointHoverRadius: 5
+                },
+                {
+                    label: 'Steaming + Room Temp Rest (Infinite/Full Cook)',
+                    data: [],
+                    borderColor: '#ff7b00',
+                    borderWidth: 2.5,
+                    fill: false,
+                    pointRadius: 3,
+                    pointHoverRadius: 5
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                x: {
+                    type: 'linear',
+                    title: { display: true, text: 'Steaming Duration (minutes)', color: '#94a3b8' },
+                    ticks: { color: '#94a3b8', stepSize: 1 },
+                    grid: { color: 'rgba(39, 53, 84, 0.2)' }
+                },
+                y: {
+                    title: { display: true, text: 'Yolk Coagulation (%)', color: '#94a3b8' },
+                    ticks: { color: '#94a3b8' },
+                    grid: { color: 'rgba(39, 53, 84, 0.2)' },
+                    min: 0,
+                    max: 100
+                }
+            },
+            plugins: {
+                legend: { labels: { color: '#f1f5f9', font: { family: 'Outfit', size: 10 } } }
+            }
+        }
+    });
 }
 
 function updateCharts(forceReset = false) {
@@ -932,6 +1174,7 @@ function updateCharts(forceReset = false) {
         chartCoag.update();
         
         // Spatial chart reset
+        chartSpatial.data.labels = Array.from({length: N + 1}, (_, i) => (i / N) * eggRadius * 100);
         chartSpatial.data.datasets[0].data = Array.from(T);
         chartSpatial.data.datasets[1].data = Array.from(theta).map(v => v * 100);
         chartSpatial.update();
@@ -1029,7 +1272,7 @@ const presets = {
     'soft-boiled': {
         h: 1000,
         initTemp: 5,
-        radius: 2.0,
+        weight: 60,
         points: [
             { x: 0.0, y: 100 / 250 },
             { x: 1.0, y: 100 / 250 }
@@ -1038,7 +1281,7 @@ const presets = {
     'hard-boiled': {
         h: 1000,
         initTemp: 5,
-        radius: 2.0,
+        weight: 60,
         points: [
             { x: 0.0, y: 100 / 250 },
             { x: 1.0, y: 100 / 250 }
@@ -1047,7 +1290,7 @@ const presets = {
     'sous-vide': {
         h: 1000,
         initTemp: 5,
-        radius: 2.0,
+        weight: 60,
         points: [
             { x: 0.0, y: 63.5 / 250 },
             { x: 1.0, y: 63.5 / 250 }
@@ -1056,7 +1299,7 @@ const presets = {
     'oven-baking': {
         h: 15,
         initTemp: 18,
-        radius: 2.0,
+        weight: 60,
         points: [
             { x: 0.0, y: 180 / 250 },
             { x: 1.0, y: 180 / 250 }
@@ -1065,7 +1308,7 @@ const presets = {
     'thermal-shock': {
         h: 20,
         initTemp: 5,
-        radius: 2.0,
+        weight: 60,
         points: [
             { x: 0.0, y: 20 / 250 },
             { x: 0.2, y: 200 / 250 },
@@ -1120,7 +1363,7 @@ function loadPreset(name) {
     document.getElementById('input-h').value = pr.h;
     document.getElementById('val-h').innerText = `${pr.h} W/m²·K`;
     
-    document.getElementById('input-egg-radius').value = pr.radius;
+    document.getElementById('input-egg-weight').value = pr.weight;
     document.getElementById('input-init-temp').value = pr.initTemp;
     
     curvePoints = JSON.parse(JSON.stringify(pr.points)); // Deep copy
@@ -1149,7 +1392,7 @@ document.getElementById('input-h').addEventListener('input', (e) => {
     readParameters();
 });
 
-document.getElementById('input-egg-radius').addEventListener('change', () => {
+document.getElementById('input-egg-weight').addEventListener('change', () => {
     document.getElementById('preset-select').value = 'custom';
     resetSimulation();
 });
